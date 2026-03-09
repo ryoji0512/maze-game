@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+  <title>Wizardry風 3D迷路 iPhone対応版</title>
+  <style>
+    :root {
+      --bg: #05070c;
+      --panel: #0d1320;
+      --line: #8fb3ff;
+      --line-dim: #45629c;
+      --text: #e8f0ff;
+      --accent: #ffe082;
+      --danger: #ff8a80;
+      --success: #9cffb1;
+      --button-bg: #17233d;
+      --button-active: #263b64;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: radial-gradient(circle at top, #101a2d 0%, var(--bg) 60%);
+      color: var(--text);
+      font-family: "Yu Gothic UI", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+      overscroll-behavior: none;
+      touch-action: manipulation;
+    }
+
+    body {
+      padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)) 12px;
+    }
+
+    .game-shell {
+      width: 100%;
+      max-width: 1100px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1.1fr 340px;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .screen-wrap,
+    .panel {
+      background: rgba(8, 13, 24, 0.92);
+      border: 2px solid var(--line-dim);
+      border-radius: 20px;
+      box-shadow: 0 0 30px rgba(0, 0, 0, 0.35), inset 0 0 30px rgba(143, 179, 255, 0.05);
+    }
+
+    .screen-wrap {
+      padding: 12px;
+    }
+
+    canvas {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      display: block;
+      background: linear-gradient(to bottom, #121a2b 0%, #090d16 55%, #06080f 100%);
+      border: 2px solid var(--line-dim);
+      border-radius: 14px;
+      image-rendering: crisp-edges;
+      touch-action: none;
+    }
+
+    .panel {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 24px;
+      letter-spacing: 0.04em;
+    }
+
+    .subtitle {
+      color: #c6d8ff;
+      line-height: 1.6;
+      font-size: 14px;
+    }
+
+    .stat-box, .info-box, .controls, .touch-box {
+      border: 1px solid var(--line-dim);
+      border-radius: 14px;
+      padding: 12px;
+      background: rgba(255,255,255,0.02);
+    }
+
+    .label {
+      color: #9ebcff;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      margin-bottom: 6px;
+    }
+
+    .timer {
+      font-size: 30px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .status {
+      font-size: 18px;
+      font-weight: 700;
+      color: #dfe9ff;
+    }
+
+    .status.success { color: var(--success); }
+    .status.fail { color: var(--danger); }
+
+    .mini {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .mini .item {
+      border: 1px solid var(--line-dim);
+      border-radius: 12px;
+      padding: 10px;
+      background: rgba(255,255,255,0.02);
+    }
+
+    .mini .value {
+      font-size: 18px;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+
+    .controls ul, .info-box ul {
+      margin: 8px 0 0 18px;
+      padding: 0;
+      line-height: 1.8;
+    }
+
+    .buttons {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: linear-gradient(to bottom, #1a2642, #111a2f);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 999px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+      user-select: none;
+    }
+
+    button:active,
+    .touch-btn:active {
+      transform: scale(0.98);
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 14px rgba(143, 179, 255, 0.18);
+    }
+
+    .touch-box {
+      display: none;
+    }
+
+    .touch-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(64px, 1fr));
+      gap: 10px;
+      max-width: 260px;
+      margin: 8px auto 0;
+    }
+
+    .touch-btn {
+      min-height: 58px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: linear-gradient(to bottom, var(--button-bg), #0f182b);
+      color: var(--text);
+      font-size: 24px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+
+    .touch-btn.small {
+      font-size: 14px;
+      min-height: 46px;
+      padding: 0 8px;
+    }
+
+    .touch-btn.active {
+      background: linear-gradient(to bottom, var(--button-active), #182846);
+      box-shadow: 0 0 16px rgba(143, 179, 255, 0.22);
+    }
+
+    .footer-note {
+      margin-top: auto;
+      color: #afc3ee;
+      font-size: 12px;
+      line-height: 1.7;
+    }
+
+    @media (max-width: 900px) {
+      .game-shell {
+        grid-template-columns: 1fr;
+      }
+
+      .panel {
+        order: 2;
+      }
+
+      h1 { font-size: 22px; }
+      .touch-box { display: block; }
+    }
+
+    @media (max-width: 520px) {
+      body {
+        padding-left: 8px;
+        padding-right: 8px;
+      }
+
+      .screen-wrap,
+      .panel {
+        border-radius: 16px;
+      }
+
+      .screen-wrap {
+        padding: 8px;
+      }
+
+      .panel {
+        padding: 12px;
+        gap: 10px;
+      }
+
+      .subtitle,
+      .controls,
+      .info-box,
+      .footer-note {
+        font-size: 12px;
+      }
+
+      .timer {
+        font-size: 28px;
+      }
+
+      .touch-grid {
+        max-width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="game-shell">
+    <div class="screen-wrap">
+      <canvas id="view" width="800" height="600"></canvas>
+    </div>
+
+    <aside class="panel">
+      <div>
+        <h1>迷宮回廊</h1>
+        <div class="subtitle">
+          昔のウィザードリィ風の、一人称視点で進む迷路ゲームです。<br>
+          iPhoneのタップ操作に対応しました。5分以内に出口へ到達してください。
+        </div>
+      </div>
+
+      <div class="stat-box">
+        <div class="label">残り時間</div>
+        <div class="timer" id="timer">05:00</div>
+      </div>
+
+      <div class="stat-box">
+        <div class="label">状態</div>
+        <div class="status" id="status">探索中</div>
+      </div>
+
+      <div class="mini">
+        <div class="item">
+          <div class="label">向き</div>
+          <div class="value" id="facing">北</div>
+        </div>
+        <div class="item">
+          <div class="label">歩数</div>
+          <div class="value" id="steps">0</div>
+        </div>
+      </div>
+
+      <div class="buttons">
+        <button id="restartBtn">新しく始める</button>
+        <button id="toggleMapBtn">マップ表示切替</button>
+      </div>
+
+      <div class="touch-box">
+        <div class="label">タップ操作</div>
+        <div class="touch-grid">
+          <div></div>
+          <div class="touch-btn" data-action="forward">▲</div>
+          <div></div>
+          <div class="touch-btn" data-action="left">◀</div>
+          <div class="touch-btn" data-action="back">▼</div>
+          <div class="touch-btn" data-action="right">▶</div>
+          <div class="touch-btn small" data-action="map">MAP</div>
+          <div class="touch-btn small" data-action="restart">RESTART</div>
+          <div class="touch-btn small" data-action="hint">EXIT</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="label">操作方法</div>
+        <ul>
+          <li>iPhone：画面下のボタンをタップ</li>
+          <li>↑ / W：前進</li>
+          <li>↓ / S：後退</li>
+          <li>← / A：左を向く</li>
+          <li>→ / D：右を向く</li>
+          <li>R：リスタート / M：マップ切替</li>
+        </ul>
+      </div>
+
+      <div class="info-box">
+        <div class="label">ルール</div>
+        <ul>
+          <li>白い壁線の奥行きを見て進んでください</li>
+          <li>右上の小マップは表示切替できます</li>
+          <li>黄金色が見えたら出口が近いです</li>
+        </ul>
+      </div>
+
+      <div class="footer-note">
+        iPhoneのSafariでも遊びやすいように、タップボタンとスワイプ操作を追加しています。<br>
+        上方向スワイプで前進、左右スワイプで回転も可能です。
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('view');
+    const ctx = canvas.getContext('2d');
+
+    const timerEl = document.getElementById('timer');
+    const statusEl = document.getElementById('status');
+    const facingEl = document.getElementById('facing');
+    const stepsEl = document.getElementById('steps');
+    const restartBtn = document.getElementById('restartBtn');
+    const toggleMapBtn = document.getElementById('toggleMapBtn');
+    const touchButtons = Array.from(document.querySelectorAll('.touch-btn'));
+
+    const DIRS = [
+      { x: 0, y: -1, name: '北' },
+      { x: 1, y: 0, name: '東' },
+      { x: 0, y: 1, name: '南' },
+      { x: -1, y: 0, name: '西' }
+    ];
+
+    const GAME = {
+      size: 13,
+      maze: [],
+      player: { x: 1, y: 1, dir: 1 },
+      goal: { x: 11, y: 11 },
+      showMap: true,
+      steps: 0,
+      totalSeconds: 300,
+      startedAt: 0,
+      ended: false,
+      win: false,
+      hintFlashUntil: 0,
+      touchStart: null,
+    };
+
+    function rand(max) {
+      return Math.floor(Math.random() * max);
+    }
+
+    function createFilledMaze(size) {
+      return Array.from({ length: size }, () => Array(size).fill(1));
+    }
+
+    function shuffle(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = rand(i + 1);
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function inBounds(x, y) {
+      return x > 0 && y > 0 && x < GAME.size - 1 && y < GAME.size - 1;
+    }
+
+    function carveMaze() {
+      const maze = createFilledMaze(GAME.size);
+
+      function carve(x, y) {
+        maze[y][x] = 0;
+        const directions = shuffle([[0, -2], [2, 0], [0, 2], [-2, 0]]);
+        for (const [dx, dy] of directions) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (inBounds(nx, ny) && maze[ny][nx] === 1) {
+            maze[y + dy / 2][x + dx / 2] = 0;
+            carve(nx, ny);
+          }
+        }
+      }
+
+      carve(1, 1);
+      return maze;
+    }
+
+    function bfsFarthest(maze, startX, startY) {
+      const q = [[startX, startY, 0]];
+      const visited = new Set([`${startX},${startY}`]);
+      let best = { x: startX, y: startY, d: 0 };
+
+      while (q.length) {
+        const [x, y, d] = q.shift();
+        if (d > best.d) best = { x, y, d };
+        for (const dir of DIRS) {
+          const nx = x + dir.x;
+          const ny = y + dir.y;
+          const key = `${nx},${ny}`;
+          if (!visited.has(key) && maze[ny]?.[nx] === 0) {
+            visited.add(key);
+            q.push([nx, ny, d + 1]);
+          }
+        }
+      }
+      return best;
+    }
+
+    function findGoodGoal(maze) {
+      const far = bfsFarthest(maze, 1, 1);
+      const candidates = [];
+      for (let y = 1; y < GAME.size - 1; y++) {
+        for (let x = 1; x < GAME.size - 1; x++) {
+          if (maze[y][x] !== 0) continue;
+          const edgeBias = (x === GAME.size - 2 || y === GAME.size - 2 || x === 1 || y === 1) ? 2 : 0;
+          const dist = Math.abs(far.x - x) + Math.abs(far.y - y) + edgeBias;
+          candidates.push({ x, y, score: dist });
+        }
+      }
+      candidates.sort((a, b) => b.score - a.score);
+      return candidates[0] || { x: GAME.size - 2, y: GAME.size - 2 };
+    }
+
+    function initGame() {
+      GAME.maze = carveMaze();
+      GAME.player = { x: 1, y: 1, dir: 1 };
+      GAME.goal = findGoodGoal(GAME.maze);
+      GAME.showMap = true;
+      GAME.steps = 0;
+      GAME.totalSeconds = 300;
+      GAME.startedAt = Date.now();
+      GAME.ended = false;
+      GAME.win = false;
+      GAME.hintFlashUntil = 0;
+      updateInfo();
+      draw();
+    }
+
+    function timeLeft() {
+      const elapsed = Math.floor((Date.now() - GAME.startedAt) / 1000);
+      return Math.max(0, GAME.totalSeconds - elapsed);
+    }
+
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function updateInfo() {
+      timerEl.textContent = formatTime(timeLeft());
+      facingEl.textContent = DIRS[GAME.player.dir].name;
+      stepsEl.textContent = GAME.steps;
+      statusEl.className = 'status';
+      if (GAME.ended && GAME.win) {
+        statusEl.textContent = '脱出成功';
+        statusEl.classList.add('success');
+      } else if (GAME.ended) {
+        statusEl.textContent = '時間切れ';
+        statusEl.classList.add('fail');
+      } else {
+        statusEl.textContent = '探索中';
+      }
+    }
+
+    function isWall(x, y) {
+      return GAME.maze[y]?.[x] !== 0;
+    }
+
+    function checkGoal() {
+      if (GAME.player.x === GAME.goal.x && GAME.player.y === GAME.goal.y) {
+        GAME.ended = true;
+        GAME.win = true;
+      }
+    }
+
+    function tryMove(step) {
+      if (GAME.ended) return;
+      const dir = DIRS[GAME.player.dir];
+      const nx = GAME.player.x + dir.x * step;
+      const ny = GAME.player.y + dir.y * step;
+      if (!isWall(nx, ny)) {
+        GAME.player.x = nx;
+        GAME.player.y = ny;
+        GAME.steps++;
+        checkGoal();
+      }
+      draw();
+    }
+
+    function turn(delta) {
+      if (GAME.ended) return;
+      GAME.player.dir = (GAME.player.dir + delta + 4) % 4;
+      draw();
+    }
+
+    function showHint() {
+      if (GAME.ended) return;
+      GAME.hintFlashUntil = Date.now() + 2000;
+      draw();
+    }
+
+    function projectRect(depth, side) {
+      const scale = [1, 0.68, 0.42, 0.22][depth] || 0.15;
+      const w = canvas.width * scale;
+      const h = canvas.height * scale;
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2 + 10;
+      const offset = side * canvas.width * (0.17 + depth * 0.02);
+      return {
+        left: cx - w / 2 + offset,
+        top: cy - h / 2,
+        right: cx + w / 2 + offset,
+        bottom: cy + h / 2,
+        w,
+        h,
+        cx: cx + offset,
+        cy
+      };
+    }
+
+    function cellRelative(ahead, side) {
+      const forward = DIRS[GAME.player.dir];
+      const left = DIRS[(GAME.player.dir + 3) % 4];
+      return {
+        x: GAME.player.x + forward.x * ahead + left.x * side,
+        y: GAME.player.y + forward.y * ahead + left.y * side
+      };
+    }
+
+    function drawLine(x1, y1, x2, y2, alpha = 1, width = 2) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = width;
+      ctx.strokeStyle = '#8fb3ff';
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawWallFace(rect, alpha) {
+      drawLine(rect.left, rect.top, rect.right, rect.top, alpha);
+      drawLine(rect.right, rect.top, rect.right, rect.bottom, alpha);
+      drawLine(rect.right, rect.bottom, rect.left, rect.bottom, alpha);
+      drawLine(rect.left, rect.bottom, rect.left, rect.top, alpha);
+    }
+
+    function drawSidePlane(nearRect, farRect, isLeft, alpha) {
+      const a1 = isLeft ? nearRect.left : nearRect.right;
+      const a2 = isLeft ? farRect.left : farRect.right;
+      drawLine(a1, nearRect.top, a2, farRect.top, alpha);
+      drawLine(a1, nearRect.bottom, a2, farRect.bottom, alpha);
+      drawLine(a1, nearRect.top, a1, nearRect.bottom, alpha * 0.7);
+      drawLine(a2, farRect.top, a2, farRect.bottom, alpha * 0.7);
+    }
+
+    function drawFloorGuide(depthRects) {
+      for (let i = 0; i < depthRects.length - 1; i++) {
+        const near = depthRects[i];
+        const far = depthRects[i + 1];
+        drawLine(near.left, near.bottom, far.left, far.bottom, 0.2, 1);
+        drawLine(near.right, near.bottom, far.right, far.bottom, 0.2, 1);
+        drawLine(near.left, near.top, far.left, far.top, 0.12, 1);
+        drawLine(near.right, near.top, far.right, far.top, 0.12, 1);
+      }
+    }
+
+    function drawGoalHint() {
+      const forward = DIRS[GAME.player.dir];
+      for (let d = 1; d <= 3; d++) {
+        const x = GAME.player.x + forward.x * d;
+        const y = GAME.player.y + forward.y * d;
+        if (isWall(x, y)) break;
+        if (x === GAME.goal.x && y === GAME.goal.y) {
+          const rect = projectRect(d, 0);
+          ctx.save();
+          ctx.fillStyle = 'rgba(255, 224, 130, 0.15)';
+          ctx.strokeStyle = '#ffe082';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.rect(rect.left + 12, rect.top + 12, rect.w - 24, rect.h - 24);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#ffe082';
+          ctx.font = 'bold 24px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('EXIT', rect.cx, rect.cy + 8);
+          ctx.restore();
+          break;
+        }
+      }
+    }
+
+    function drawDirectionalHintOverlay() {
+      if (Date.now() > GAME.hintFlashUntil || GAME.ended) return;
+      const dx = GAME.goal.x - GAME.player.x;
+      const dy = GAME.goal.y - GAME.player.y;
+      const targetDir = Math.abs(dx) > Math.abs(dy)
+        ? (dx > 0 ? 1 : 3)
+        : (dy > 0 ? 2 : 0);
+      let diff = (targetDir - GAME.player.dir + 4) % 4;
+      let text = 'このまま進め';
+      if (diff === 1) text = '右へ向け';
+      else if (diff === 3) text = '左へ向け';
+      else if (diff === 2) text = '反転して進め';
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+      ctx.fillRect(190, 30, 420, 56);
+      ctx.strokeStyle = '#ffe082';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(190, 30, 420, 56);
+      ctx.fillStyle = '#ffe082';
+      ctx.font = 'bold 28px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(text, canvas.width / 2, 66);
+      ctx.restore();
+    }
+
+    function drawView() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#11192a';
+      ctx.fillRect(0, 0, canvas.width, canvas.height / 2);
+      ctx.fillStyle = '#070b12';
+      ctx.fillRect(0, canvas.height / 2, canvas.width, canvas.height / 2);
+
+      const rects = [0, 1, 2, 3].map(d => projectRect(d, 0));
+      drawFloorGuide(rects);
+
+      for (let depth = 3; depth >= 0; depth--) {
+        const near = rects[depth];
+        const far = rects[Math.min(depth + 1, rects.length - 1)];
+        const alpha = 1 - depth * 0.18;
+        const frontCell = cellRelative(depth + 1, 0);
+        const leftCell = cellRelative(depth + 1, 1);
+        const rightCell = cellRelative(depth + 1, -1);
+
+        if (isWall(frontCell.x, frontCell.y)) {
+          drawWallFace(near, alpha);
+        } else {
+          if (isWall(leftCell.x, leftCell.y)) drawSidePlane(near, far, true, alpha * 0.95);
+          if (isWall(rightCell.x, rightCell.y)) drawSidePlane(near, far, false, alpha * 0.95);
+        }
+      }
+
+      drawGoalHint();
+      drawDirectionalHintOverlay();
+
+      ctx.save();
+      ctx.fillStyle = '#d7e5ff';
+      ctx.font = '18px sans-serif';
+      ctx.fillText('B1F', 18, 28);
+      ctx.restore();
+
+      if (GAME.ended) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(0,0,0,0.55)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = GAME.win ? '#9cffb1' : '#ff8a80';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(120, 180, 560, 180);
+        ctx.fillStyle = GAME.win ? '#9cffb1' : '#ff8a80';
+        ctx.font = 'bold 40px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(GAME.win ? '脱出成功' : '時間切れ', canvas.width / 2, 245);
+        ctx.fillStyle = '#e8f0ff';
+        ctx.font = '22px sans-serif';
+        ctx.fillText(GAME.win ? `歩数 ${GAME.steps} で迷宮を抜けました` : 'RESTARTで再挑戦', canvas.width / 2, 300);
+        ctx.restore();
+      }
+    }
+
+    function drawMiniMap() {
+      if (!GAME.showMap) return;
+      const cell = 14;
+      const pad = 12;
+      const w = GAME.size * cell + pad * 2;
+      const h = GAME.size * cell + pad * 2;
+      const x0 = canvas.width - w - 18;
+      const y0 = 18;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(2, 5, 12, 0.88)';
+      ctx.strokeStyle = '#5f7ebf';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(x0, y0, w, h, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      for (let y = 0; y < GAME.size; y++) {
+        for (let x = 0; x < GAME.size; x++) {
+          ctx.fillStyle = GAME.maze[y][x] === 1 ? '#26334f' : '#0f1728';
+          ctx.fillRect(x0 + pad + x * cell, y0 + pad + y * cell, cell - 1, cell - 1);
+        }
+      }
+
+      ctx.fillStyle = '#ffe082';
+      ctx.fillRect(x0 + pad + GAME.goal.x * cell + 3, y0 + pad + GAME.goal.y * cell + 3, cell - 7, cell - 7);
+
+      const px = x0 + pad + GAME.player.x * cell + cell / 2;
+      const py = y0 + pad + GAME.player.y * cell + cell / 2;
+      ctx.fillStyle = '#9cffb1';
+      ctx.beginPath();
+      ctx.arc(px, py, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      const dir = DIRS[GAME.player.dir];
+      ctx.strokeStyle = '#9cffb1';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(px + dir.x * 8, py + dir.y * 8);
+      ctx.stroke();
+
+      ctx.fillStyle = '#d9e6ff';
+      ctx.font = '12px sans-serif';
+      ctx.fillText('MAP', x0 + 12, y0 + 14);
+      ctx.restore();
+    }
+
+    function drawCompass() {
+      const x = 70;
+      const y = canvas.height - 65;
+      ctx.save();
+      ctx.strokeStyle = '#5f7ebf';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, 34, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#dce8ff';
+      ctx.font = '14px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('N', x, y - 42);
+      ctx.fillText('S', x, y + 54);
+      ctx.fillText('W', x - 45, y + 4);
+      ctx.fillText('E', x + 45, y + 4);
+
+      const dir = DIRS[GAME.player.dir];
+      ctx.strokeStyle = '#ffe082';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + dir.x * 24, y + dir.y * 24);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawHUDMessage() {
+      if (GAME.ended) return;
+      ctx.save();
+      ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(9, 14, 24, 0.75)';
+      ctx.fillRect(16, canvas.height - 120, 380, 46);
+      ctx.strokeStyle = '#4f6fab';
+      ctx.strokeRect(16, canvas.height - 120, 380, 46);
+      ctx.fillStyle = '#dce8ff';
+      ctx.font = '16px sans-serif';
+      ctx.fillText('出口を目指せ。黄色の気配が見えたら近い。', 28, canvas.height - 90);
+      ctx.restore();
+    }
+
+    function draw() {
+      updateInfo();
+      drawView();
+      drawMiniMap();
+      drawCompass();
+      drawHUDMessage();
+    }
+
+    function finishIfTimeout() {
+      if (!GAME.ended && timeLeft() <= 0) {
+        GAME.ended = true;
+        GAME.win = false;
+        draw();
+      }
+    }
+
+    function runAction(action) {
+      if (action === 'forward') tryMove(1);
+      else if (action === 'back') tryMove(-1);
+      else if (action === 'left') turn(-1);
+      else if (action === 'right') turn(1);
+      else if (action === 'restart') initGame();
+      else if (action === 'map') {
+        GAME.showMap = !GAME.showMap;
+        draw();
+      } else if (action === 'hint') {
+        showHint();
+      }
+    }
+
+    function activateButton(el) {
+      if (!el) return;
+      el.classList.add('active');
+      setTimeout(() => el.classList.remove('active'), 120);
+    }
+
+    document.addEventListener('keydown', (e) => {
+      const key = e.key.toLowerCase();
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) e.preventDefault();
+      if (key === 'w' || e.key === 'ArrowUp') runAction('forward');
+      else if (key === 's' || e.key === 'ArrowDown') runAction('back');
+      else if (key === 'a' || e.key === 'ArrowLeft') runAction('left');
+      else if (key === 'd' || e.key === 'ArrowRight') runAction('right');
+      else if (key === 'r') runAction('restart');
+      else if (key === 'm') runAction('map');
+      else if (key === 'h') runAction('hint');
+    }, { passive: false });
+
+    restartBtn.addEventListener('click', () => runAction('restart'));
+    toggleMapBtn.addEventListener('click', () => runAction('map'));
+
+    touchButtons.forEach((btn) => {
+      const action = btn.dataset.action;
+      const handler = (ev) => {
+        ev.preventDefault();
+        activateButton(btn);
+        runAction(action);
+      };
+      btn.addEventListener('touchstart', handler, { passive: false });
+      btn.addEventListener('click', handler);
+    });
+
+    canvas.addEventListener('touchstart', (e) => {
+      const t = e.changedTouches[0];
+      GAME.touchStart = { x: t.clientX, y: t.clientY };
+    }, { passive: true });
+
+    canvas.addEventListener('touchend', (e) => {
+      if (!GAME.touchStart) return;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - GAME.touchStart.x;
+      const dy = t.clientY - GAME.touchStart.y;
+      const ax = Math.abs(dx);
+      const ay = Math.abs(dy);
+      const threshold = 26;
+
+      if (ax < threshold && ay < threshold) {
+        runAction('forward');
+      } else if (ay > ax) {
+        if (dy < -threshold) runAction('forward');
+        else if (dy > threshold) runAction('back');
+      } else {
+        if (dx > threshold) runAction('right');
+        else if (dx < -threshold) runAction('left');
+      }
+      GAME.touchStart = null;
+    }, { passive: true });
+
+    initGame();
+    setInterval(() => {
+      finishIfTimeout();
+      if (!GAME.ended) {
+        updateInfo();
+        if (Date.now() <= GAME.hintFlashUntil) draw();
+      }
+    }, 250);
+  </script>
+</body>
+</html>
